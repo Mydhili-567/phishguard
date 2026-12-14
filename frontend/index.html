@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhishGuard</title>
+<style>
+  :root { --bg:#0b1620; --card:#16303f; --text:#ffffff; --muted:#9fb3c0; --green:#00b894; --amber:#f5a524; --red:#e5484d; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Calibri, Arial, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 20px; }
+  h1 { font-family: Cambria, Georgia, serif; font-size: 2.2rem; margin: 0 0 6px; }
+  p.sub { color: var(--muted); margin: 0 0 24px; }
+  textarea { width:100%; min-height:110px; padding:14px; border-radius:12px; border:1px solid #2a4a5c; background:var(--card); color:var(--text); font-size:1rem; font-family:inherit; resize:vertical; }
+  button { margin-top:12px; padding:12px 22px; border:0; border-radius:10px; background:var(--green); color:#04201a; font-weight:700; font-size:1rem; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #result { margin-top:28px; display:none; background:var(--card); border-radius:16px; padding:22px; }
+  .score { font-size:3.2rem; font-weight:800; line-height:1; }
+  .label { font-weight:700; margin-left:10px; letter-spacing:.04em; }
+  .high { color:var(--red); } .medium { color:var(--amber); } .low { color:var(--green); }
+  ul { padding-left:20px; margin:16px 0; } li { margin:6px 0; }
+  .advice { color:var(--muted); border-top:1px solid #2a4a5c; padding-top:14px; margin-top:14px; }
+  .urls { color:var(--muted); font-family: "Courier New", monospace; font-size:.85rem; word-break:break-all; margin-bottom:10px; }
+  footer { margin-top:32px; color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PhishGuard</h1>
+  <p class="sub">Paste a link or a message. Get a risk score and the reasons why.</p>
+  <textarea id="input" placeholder="e.g. Your account is suspended! Verify now: http://secure-bank-kyc-update.top/verify"></textarea>
+  <button id="go">Check it</button>
+
+  <section id="result" aria-live="polite">
+    <div class="urls" id="urls"></div>
+    <div><span class="score" id="score"></span><span class="label" id="label"></span></div>
+    <ul id="reasons"></ul>
+    <div class="advice" id="advice"></div>
+  </section>
+  <footer>PhishGuard is an open-source learning tool. It can miss threats, so stay careful.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+$("go").addEventListener("click", async () => {
+  const text = $("input").value.trim();
+  if (!text) return;
+  $("go").disabled = true; $("go").textContent = "Checking...";
+  try {
+    const res = await fetch("/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (!res.ok) throw new Error("Request failed");
+    const d = await res.json();
+    $("urls").textContent = d.urls.join("  ");
+    $("score").textContent = d.score; $("score").className = "score " + d.level;
+    $("label").textContent = d.level.toUpperCase() + " RISK"; $("label").className = "label " + d.level;
+    $("reasons").replaceChildren(...d.reasons.map(r => { const li = document.createElement("li"); li.textContent = r; return li; }));
+    $("advice").textContent = d.advice;
+    $("result").style.display = "block";
+  } catch (e) {
+    alert("Could not reach the PhishGuard server. Is it running?");
+  } finally { $("go").disabled = false; $("go").textContent = "Check it"; }
+});
+</script>
+</body>
+</html>
